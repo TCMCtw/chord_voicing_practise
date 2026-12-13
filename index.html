@@ -163,7 +163,7 @@
   .note b{color:var(--paper);}
   footer{margin-top:26px;font-size:12px;color:var(--muted);text-align:center;line-height:1.8;}
 </style>
-</head>
+<style>.tcmc-help>summary{cursor:pointer;font-size:.92rem;font-weight:600;line-height:1.4;padding:6px 0;list-style:none}.tcmc-help>summary::-webkit-details-marker{display:none}.tcmc-help>summary::after{content:" ▾"}.tcmc-help[open]>summary::after{content:" ▴"}.tcmc-help:not([open])>:not(summary){display:none}.tcmc-help>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}</style></head>
 <body>
 <div class="wrap">
 
@@ -173,7 +173,9 @@
       <button class="lang-btn" id="btnLang" onclick="toggleLang()">EN</button>
     </div>
     <h1 id="txtH1">和弦聲部音準練習</h1>
-    <div class="sub" id="subHeader">輸入任意和弦符號，自由指派 8 個聲部（S1/S2/A1/A2/T1/T2/B1/B2）唱哪個和弦音、哪個八度，選一個當演唱目標，其餘當參考伴奏播放。</div>
+    <details class="tcmc-help"><summary>說明：練習內容 / About the practice</summary>
+<div class="sub" id="subHeader">輸入任意和弦符號，自由指派 8 個聲部（S1/S2/A1/A2/T1/T2/B1/B2）唱哪個和弦音、哪個八度，選一個當演唱目標，其餘當參考伴奏播放。</div>
+</details>
   </header>
 
   <div class="card">
@@ -223,7 +225,9 @@
       <div class="item"><span id="txtReadoutJudge">判定</span><b id="curJudge">—</b></div>
       <div class="item" style="opacity:.6;"><span id="txtReadoutDiag">訊號診斷</span><b id="curDiag" style="font-size:12px;font-weight:600;">—</b></div>
     </div>
-    <div class="note" id="txtNote">粗橫線＝各聲部音高，<b>金色</b>為目前的演唱目標。你的即時音高軌跡落在目標 ±6 音分容忍帶內顯示<b>綠色</b>，超出則<b>紅色</b>。開始後伴奏會播放你勾選「播放」的聲部，目標聲部本身不會播放（需要你自己唱出來）。</div>
+    <details class="tcmc-help"><summary>說明：圖例 / Chart guide</summary>
+<div class="note" id="txtNote">粗橫線＝各聲部音高，<b>金色</b>為目前的演唱目標。你的即時音高軌跡落在目標 ±6 音分容忍帶內顯示<b>綠色</b>，超出則<b>紅色</b>。開始後伴奏會播放你勾選「播放」的聲部，目標聲部本身不會播放（需要你自己唱出來）。</div>
+</details>
   </div>
 
   <footer>
