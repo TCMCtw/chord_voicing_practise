@@ -233,7 +233,7 @@
   <footer>
     <span id="txtFooter1">此練習需要麥克風權限以偵測音高。若在對話框內的預覽無法要求權限，請下載此 HTML 檔案後直接用瀏覽器開啟。</span><br>
     <span id="txtFooter2">台灣合唱音樂中心製作 · Harmony Ears</span><br>
-    <span style="opacity:.5;"><span id="txtVersionPrefix">App 版本：</span>v2.0</span><br>
+    <span style="opacity:.5;"><span id="txtVersionPrefix">App 版本：</span>v2.1</span><br>
     <span>© 2026 TCMC · <a href="https://creativecommons.org/licenses/by-nc/4.0/" style="color:inherit">CC BY-NC 4.0</a> · 教學使用不限收費，詳見 <a href="https://tcmctw.github.io/" style="color:inherit">tcmctw.github.io</a></span>
   </footer>
 
@@ -409,6 +409,7 @@ function t(key){ return I18N[state.lang][key]; }
 
 /* ====================== State ====================== */
 const PARTS = ['S1','S2','A1','A2','T1','T2','B1','B2'];
+let practiceEpoch=0, practicePreparing=false;
 let state = {
   lang:'zh',
   chord:null,
@@ -451,7 +452,7 @@ async function previewTone(freq){
 }
 
 function handleParse(){
-  if(state.running) stopAll();
+  if(state.running||practicePreparing) stopAll();
   if(fullChordTones && state.audioCtx){
     const tAudio = state.audioCtx.currentTime+0.02;
     Object.values(fullChordTones).forEach(tone=>fadeStop(tone, state.audioCtx, tAudio));
@@ -691,7 +692,7 @@ function renderVoiceKeyboard(){
 }
 
 function handleVoiceSelect(part, value){
-  if(state.running) stopAll();
+  if(state.running||practicePreparing) stopAll();
   // 這個聲部原本如果正在試聽播放，先停掉（不管是取消指派、還是換成別的音，
   // 都不該讓舊頻率的孤兒音繼續響）
   if(state.tones[part] && state.audioCtx){
@@ -776,7 +777,7 @@ function renderAssignList(){
 }
 
 function setTarget(part){
-  if(state.running) stopAll();
+  if(state.running||practicePreparing) stopAll();
   // 目標音不該從喇叭播出來（要靠使用者自己唱），如果這個聲部原本在試聽播放，先停掉
   if(state.tones[part] && state.audioCtx){
     fadeStop(state.tones[part], state.audioCtx, state.audioCtx.currentTime+0.02);
@@ -933,7 +934,36 @@ function setMicStatus(text, kind){
 }
 
 /* ====================== Practice sequence ====================== */
+function freshPracticeContext(){
+  const old=state.audioCtx;
+  if(old&&old.state!=='closed'){try{Promise.resolve(old.close()).catch(()=>{});}catch(e){}}
+  state.audioCtx=new (window.AudioContext||window.webkitAudioContext)();
+  return state.audioCtx;
+}
+async function resumePracticeContext(ctx){
+  if(ctx.state==='running') return;
+  let timer;
+  try{await Promise.race([ctx.resume(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(new Error('Audio was not ready')),3500);})]);}
+  finally{clearTimeout(timer);}
+}
+async function preparePracticeOutput(ctx,valid,holdMs){
+  const prime=ctx.createBufferSource(); prime.buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.15),ctx.sampleRate);
+  prime.connect(ctx.destination); prime.onended=()=>prime.disconnect(); prime.start();
+  let w=performance.now(), a=ctx.currentTime, ready=0, samples=0;
+  const expires=w+8000;
+  while(valid()&&w<expires){
+    await new Promise(resolve=>setTimeout(resolve,45)); if(!valid()) return false;
+    const n=performance.now(), t=ctx.currentTime, dw=n-w, da=(t-a)*1000;
+    if(ctx.state==='running'&&da>0&&dw>0&&dw<180&&Math.abs(da-dw)<=Math.max(15,dw*.23)){ready+=dw;samples++;}
+    else {ready=0;samples=0;}
+    w=n;a=t;if(ready>=holdMs&&samples>=8)return true;
+  }
+  return false;
+}
+function practiceStatusPending(){updateStatus(state.lang==='zh'?'正在準備音訊……':'Getting audio ready…');}
+function practiceStatusRetry(){updateStatus(state.lang==='zh'?'音訊尚未就緒。請再按一次「開始」。':'Audio is not ready. Press Start again.');}
 async function startPractice(){
+  if(practicePreparing||state.running) return;
   if(!state.target || !state.voicing[state.target]) return;
   stopAll();
   if(fullChordTones && state.audioCtx){
@@ -942,8 +972,27 @@ async function startPractice(){
     fullChordTones = null;
     setToggleLabel('btnPlayChord', false, t('chordPlayOff'), t('chordPlayOn'));
   }
-  const ctx = await ensureAudioCtx();
-  await ensureMicStream();
+  const epoch=practiceEpoch;
+  const valid=()=>epoch===practiceEpoch;
+  practicePreparing=true;
+  setButtonsRunning(true);
+  practiceStatusPending();
+  let ctx;
+  try{
+    ctx=freshPracticeContext();
+    await resumePracticeContext(ctx);
+    if(!valid()) return;
+    const stream=await ensureMicStream(valid);
+    if(!valid()) return;
+    await resumePracticeContext(ctx);
+    if(!valid()) return;
+    if(!await preparePracticeOutput(ctx,valid,stream?1500:1100)){
+      if(valid()){stopAll();practiceStatusRetry();}
+      return;
+    }
+  }catch(e){if(valid()){stopAll();practiceStatusRetry();}return;}
+  practicePreparing=false;
+
   state.trace = [];
   state.inTuneStreak = 0;
   state.running = true;
@@ -1021,6 +1070,7 @@ function setButtonsRunning(running){
 }
 
 function stopAll(){
+  practiceEpoch++; practicePreparing=false;
   if(pendingTimer){ clearTimeout(pendingTimer); pendingTimer=null; }
   const ctx = state.audioCtx;
   if(ctx){
@@ -1048,7 +1098,7 @@ function toggleMic(){
   if(!state.running) return;
   if(state.listening) stopListening(); else startListening();
 }
-async function ensureMicStream(){
+async function ensureMicStream(valid=()=>true){
   if(state.micStream && state.micStream.getAudioTracks().some(tr=>tr.readyState==='live')) return state.micStream;
   try{
     // 這個 app 可能同時播放多個聲部的伴奏（不像前兩個 app 頂多兩三個音），
@@ -1056,17 +1106,21 @@ async function ensureMicStream(){
     // 開啟 echoCancellation 讓瀏覽器主動消除「自己喇叭放出來又被自己麥克風收回去」的訊號，
     // 對已經戴耳機的人幾乎沒有副作用（沒有回音可消，等於沒開），但能大幅降低外放時的誤判。
     const stream = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:false, autoGainControl:false}});
+    if(!valid()){stream.getTracks().forEach(track=>track.stop());return null;}
     state.micStream = stream;
     return stream;
-  }catch(err){ state.micStream = null; return null; }
+  }catch(err){ if(valid()) state.micStream = null; return null; }
 }
 async function startListening(){
   if(state.listening) return;
+  const epoch=practiceEpoch, valid=()=>epoch===practiceEpoch&&state.running;
   setToggleLabel('btnMicToggle', true, t('micOff'), t('micOn'));
   try{
-    const stream = await ensureMicStream();
+    const stream = await ensureMicStream(valid);
+    if(!valid()) return;
     if(!stream) throw new Error('no mic stream');
     const ctx = await ensureAudioCtx();
+    if(!valid()) return;
     const src = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
@@ -1077,6 +1131,7 @@ async function startListening(){
     state.lastProcess=0; state.missCount=0; state.lastGoodPoint=null; state.centsHistory=[]; state.jumpCandidate=null;
     loopPitch(performance.now());
   }catch(err){
+    if(!valid()) return;
     setMicStatus(t('micDenied'), 'err');
     updateMicToggleLabel();
   }
@@ -1086,6 +1141,7 @@ function stopListening(){
   if(state.rafId) cancelAnimationFrame(state.rafId);
   state.rafId=null;
   if(state.micStream){ state.micStream.getTracks().forEach(tr=>tr.stop()); }
+  if(state.micSource){try{state.micSource.disconnect();}catch(e){} state.micSource=null;}
   state.micStream=null; state.analyser=null;
   setMicStatus(t('micNotEnabled'));
   updateMicToggleLabel();
