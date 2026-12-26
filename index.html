@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
+  <meta name="robots" content="noindex, nofollow">
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>和弦聲部音準練習｜TCMC</title>
@@ -162,6 +163,42 @@
   .note{font-size:12.5px;color:var(--muted);line-height:1.7;margin-top:10px;}
   .note b{color:var(--paper);}
   footer{margin-top:26px;font-size:12px;color:var(--muted);text-align:center;line-height:1.8;}
+  .vl-summary{margin-top:16px;padding-top:12px;border-top:1px solid rgba(234,242,241,.18);}
+  .vl-summary h3{font-size:15px;line-height:1.35;color:var(--paper);margin:0 0 6px;}
+  .vl-key{display:flex;gap:5px 14px;flex-wrap:wrap;color:var(--paper);font-size:11.5px;margin:0 0 8px;}
+  .vl-key span{display:inline-flex;align-items:center;gap:5px;}
+  .vl-key i{width:14px;display:inline-block;border-top:2px solid #fff;}
+  .vl-key i.vl-target{border-color:var(--gold);}
+  .vl-key i.vl-band{border-top:5px solid #37aa81;}
+  .vl-grid{display:grid;grid-template-columns:52px minmax(0,1fr);overflow:hidden;border:1px solid rgba(234,242,241,.15);border-radius:8px;background:#20292d;}
+  .vl-grid canvas{display:block;max-width:100%;}
+  .vl-axis{width:52px;height:166px;}
+  .vl-chart-body{position:relative;min-width:0;}
+  .vl-plot{width:100%;height:166px;}
+  .vl-scroll{overflow-x:auto;overflow-y:hidden;height:18px;scrollbar-width:thin;}
+  .vl-scroll:focus-visible{outline:1px solid var(--gold);outline-offset:-2px;}
+  .vl-scroll > div{height:1px;}
+  .vl-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;}
+  .vl-actions button{min-height:36px;padding:4px 9px;font-size:12px;}
+  .vl-detail{margin-top:8px;}
+  .vl-chart-body{touch-action:pan-y;}
+  .sing-review-feedback{margin-top:12px;padding:10px 12px;border:1px solid rgba(234,242,241,.18);border-radius:10px;color:var(--paper);background:rgba(234,242,241,.04);}
+  .sing-review-feedback[data-kind=pass]{color:#a5f2c1;background:rgba(51,209,122,.14);border-color:rgba(51,209,122,.5);}
+  .sing-review-feedback[data-kind=retry]{color:#ffd08d;background:rgba(232,163,61,.12);border-color:rgba(232,163,61,.4);}
+  .sing-review-feedback strong{font-size:1rem;line-height:1.5;}
+  .vl-key i.vl-provisional{border-top-style:dashed;border-color:#b7c4c7;}
+  .pitch-options{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;margin:10px 0;color:var(--paper);font-size:13px;}
+  .pitch-options label{display:inline-flex;align-items:center;gap:6px;}
+  .pitch-options select{color:var(--paper);background:#232C30;border:1px solid rgba(234,242,241,.25);padding:5px;border-radius:5px;font:inherit;}
+  [hidden]{display:none!important;}
+  .round-tolerance{margin:10px 0 14px;padding:0 10px 4px;border:1px solid rgba(234,242,241,.18);border-radius:8px;}
+  .round-tolerance label{font-size:13px;color:var(--paper);}
+  .round-tolerance-row{display:flex;align-items:center;gap:10px;margin-top:6px;}
+  .round-tolerance-row input{min-width:0;flex:1;width:100%;accent-color:#2FBFAA;}
+  .round-tolerance-row output{min-width:52px;text-align:right;color:var(--paper);font-variant-numeric:tabular-nums;}
+  .live-axes-label,.live-refs-note,.live-overview{font-size:12px;color:var(--muted,#a7b7b9);margin:5px 0;overflow-wrap:anywhere;}
+  .live-refs-note:empty{display:none;}
+  #chordOverview{height:118px;margin-top:4px;}
 </style>
 <style>.tcmc-help>summary{cursor:pointer;font-size:.92rem;font-weight:600;line-height:1.4;padding:6px 0;list-style:none}.tcmc-help>summary::-webkit-details-marker{display:none}.tcmc-help>summary::after{content:" ▾"}.tcmc-help[open]>summary::after{content:" ▴"}.tcmc-help:not([open])>:not(summary){display:none}.tcmc-help>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}</style></head>
 <body>
@@ -206,34 +243,77 @@
       <button class="btn btn-ghost" id="btnPlayChord" onclick="toggleFullChord()" disabled>▶ 播放和弦</button>
       <button class="btn btn-ghost" id="btnPlayTarget" onclick="playTargetNote()" disabled>▶ 播放目標音</button>
       <button class="btn btn-primary" id="btnStart" onclick="startPractice()">▶ 開始</button>
-      <button class="btn btn-stop" id="btnStop" onclick="stopAll()" disabled>■ 停止</button>
+      <button class="btn btn-stop" id="btnStop" onclick="stopForReview()" disabled>■ 停止</button>
       <button class="btn btn-ghost" id="btnMicToggle" onclick="toggleMic()" disabled>🎤 開啟麥克風</button>
       <div class="status-line">
         <span class="dot" id="micDot"></span>
         <span id="micText">麥克風未啟用</span>
       </div>
     </div>
+    <p class="note" id="playbackScoreHint">邊播邊唱仍會偵測和計分。建議戴耳機；若播放聲從喇叭漏進麥克風，可能影響計分。</p>
     <div class="seq-status" id="seqStatus">設定好聲部與演唱目標後，按「開始」播放示範並開始偵測。</div>
   </div>
 
   <div class="card chart-card" id="chartCard" style="display:none;">
     <h2 id="txtChartHeader">音高圖</h2>
-    <canvas id="chart"></canvas>
+    <div class="pitch-options">
+      <label><input type="checkbox" id="chkLine" checked onchange="syncPracticeView()"><span id="txtLineToggle"></span></label>
+      <label><span id="txtSmooth"></span><select id="smoothLevel" aria-describedby="txtSmoothHelp" onchange="state.smooth=+this.value;drawChart()"><option value="5"></option><option value="10"></option></select></label>
+      <span id="txtSmoothHelp"></span>
+    </div>
+    <details class="tcmc-help round-tolerance" id="roundToleranceSettings">
+      <summary id="roundToleranceTitle"></summary>
+      <label for="roundTolerance" id="roundToleranceLabel"></label>
+      <div class="round-tolerance-row">
+        <input type="range" id="roundTolerance" min="6" max="200" step="1" value="20" aria-describedby="roundToleranceNote" oninput="setNextTolerance(this.value)">
+        <output id="roundToleranceValue" for="roundTolerance">±20¢</output>
+      </div>
+      <p id="roundToleranceNote" class="note"></p>
+    </details>
+    <div id="pitchLive"><div id="liveAxesLabel" class="live-axes-label"></div><canvas id="chart"></canvas><div id="liveRefsNote" class="live-refs-note"></div>
     <div class="readout">
       <div class="item"><span id="txtReadoutHz">目前音高</span><b id="curHz">—</b></div>
       <div class="item"><span id="txtReadoutCents">與目標偏差</span><b id="curCents">—</b></div>
       <div class="item"><span id="txtReadoutJudge">判定</span><b id="curJudge">—</b></div>
       <div class="item" style="opacity:.6;"><span id="txtReadoutDiag">訊號診斷</span><b id="curDiag" style="font-size:12px;font-weight:600;">—</b></div>
     </div>
+    </div>
+    <div class="sing-review-feedback" id="reviewBadge" role="status" hidden></div>
+        <section class="vl-summary" id="vlSummary" hidden aria-labelledby="vlTitle">
+          <h3 id="vlTitle">聲線圖</h3>
+          <p class="vl-key"><span><i></i><span id="vlSung"></span></span><span><i class="vl-provisional"></i><span id="vlProvisional"></span></span><span><i class="vl-target"></i><span id="vlRef"></span></span><span><i class="vl-band"></i><span id="vlTol"></span></span></p>
+          <div class="vl-grid">
+            <canvas class="vl-axis" id="vlAxis" aria-hidden="true"></canvas>
+            <div class="vl-chart-body" id="vlChartBody">
+              <canvas class="vl-plot" id="vlPlot" role="img" aria-describedby="vlDetail"></canvas>
+              <div class="vl-scroll" id="vlScroll" tabindex="0" role="region"><div id="vlTrack"></div></div>
+            </div>
+          </div>
+          <div class="vl-actions">
+            <button class="btn btn-ghost" type="button" id="vlPrev"></button>
+            <button class="btn btn-ghost" type="button" id="vlNext"></button>
+            <button class="btn btn-ghost" type="button" id="vlZoom" aria-pressed="false"></button>
+          </div>
+          <p class="note vl-detail" id="vlDetail"></p>
+        </section>
+    <div id="reviewActions" hidden>
+      <p class="note" id="reviewHint"></p>
+      <div class="transport">
+        <button class="btn btn-ghost" id="btnReviewRetry" onclick="readyToRepeat()"></button>
+        <button class="btn btn-primary" id="btnReviewDone" onclick="confirmReview()"></button>
+      </div>
+    </div>
+    <p class="note" id="reviewFinal" hidden role="status"></p>
+    <p class="note" id="reviewPracticeInfo"></p>
     <details class="tcmc-help"><summary>說明：圖例 / Chart guide</summary>
-<div class="note" id="txtNote">粗橫線＝各聲部音高，<b>金色</b>為目前的演唱目標。你的即時音高軌跡落在目標 ±6 音分容忍帶內顯示<b>綠色</b>，超出則<b>紅色</b>。開始後伴奏會播放你勾選「播放」的聲部，目標聲部本身不會播放（需要你自己唱出來）。</div>
+<div class="note" id="txtNote">粗橫線＝各聲部音高，<b>金色</b>為目前的演唱目標。你的即時音高軌跡落在目標 ±20 音分容忍帶內顯示<b>綠色</b>，超出則<b>紅色</b>。開始後伴奏會播放你勾選「播放」的聲部，目標聲部本身不會播放（需要你自己唱出來）。</div>
 </details>
   </div>
 
   <footer>
     <span id="txtFooter1">此練習需要麥克風權限以偵測音高。若在對話框內的預覽無法要求權限，請下載此 HTML 檔案後直接用瀏覽器開啟。</span><br>
     <span id="txtFooter2">台灣合唱音樂中心製作 · Harmony Ears</span><br>
-    <span style="opacity:.5;"><span id="txtVersionPrefix">App 版本：</span>v2.1</span><br>
+    <span style="opacity:.5;"><span id="txtVersionPrefix">App 版本：</span>v2.2.5</span><br>
     <span>© 2026 TCMC · <a href="https://creativecommons.org/licenses/by-nc/4.0/" style="color:inherit">CC BY-NC 4.0</a> · 教學使用不限收費，詳見 <a href="https://tcmctw.github.io/" style="color:inherit">tcmctw.github.io</a></span>
   </footer>
 
@@ -366,13 +446,13 @@ const I18N = {
     micDenied:'無法取得麥克風權限（請於瀏覽器允許，或下載後於本機開啟）',
     seqDefault:'設定好聲部與演唱目標後，按「開始」播放示範並開始偵測。',
     seqDemoTarget:(label)=>'播放目標音示範：'+label,
-    seqListening:'請開始唱目標聲部，對齊金色目標線（±6¢ 容忍帶）。',
-    seqListeningHeadphones:'請開始唱目標聲部，對齊金色目標線（±6¢ 容忍帶）。⚠️ 有伴奏聲部正在播放，若沒戴耳機，麥克風可能誤收伴奏音。',
+    seqListening:'請開始唱目標聲部，對齊金色目標線（±20¢ 容忍帶）。',
+    seqListeningHeadphones:'請開始唱目標聲部，對齊金色目標線（±20¢ 容忍帶）。⚠️ 有伴奏聲部正在播放，若沒戴耳機，麥克風可能誤收伴奏音。',
     seqStopped:'已停止。',
     chartHeader:'音高圖', readoutHz:'目前音高', readoutCents:'與目標偏差', readoutJudge:'判定', readoutDiag:'訊號診斷',
     diagText:(rms,clarity)=>'RMS '+rms+' / 清晰度 '+clarity,
     judgeSilent:'靜音', judgeOk:'✓ 準確', judgeHigh:'偏高', judgeLow:'偏低',
-    noteText:'粗橫線＝各聲部音高，<b>金色</b>為目前的演唱目標。你的即時音高軌跡落在目標 ±6 音分容忍帶內顯示<b>綠色</b>，超出則<b>紅色</b>。開始後伴奏會播放你勾選「播放」的聲部，目標聲部本身不會播放（需要你自己唱出來）。<b>強烈建議戴耳機練習</b>：如果用喇叭外放，伴奏音容易被麥克風誤收、蓋過你的人聲，導致音準判定不準確。',
+    noteText:'粗橫線＝各聲部音高，<b>金色</b>為目前的演唱目標。你的即時音高軌跡落在目標 ±20 音分容忍帶內顯示<b>綠色</b>，超出則<b>紅色</b>。開始後伴奏會播放你勾選「播放」的聲部，目標聲部本身不會播放（需要你自己唱出來）。<b>強烈建議戴耳機練習</b>：如果用喇叭外放，伴奏音容易被麥克風誤收、蓋過你的人聲，導致音準判定不準確。',
     footerLine1:'此練習需要麥克風權限以偵測音高。若在對話框內的預覽無法要求權限，請下載此 HTML 檔案後直接用瀏覽器開啟。',
     footerLine2:'台灣合唱音樂中心製作 · Harmony Ears', versionPrefix:'App 版本：', langBtn:'EN',
     notUsed:'不使用', target:'演唱目標', setTarget:'設為目標', play:'播放', mute:'靜音',
@@ -390,13 +470,13 @@ const I18N = {
     micDenied:'Mic permission denied (allow it in your browser, or download this file and open it locally)',
     seqDefault:'Configure the voicing and singing target, then press "Start" to hear a demo and begin detection.',
     seqDemoTarget:(label)=>'Playing target demo: '+label,
-    seqListening:'Start singing the target part and align with the gold target line (±6¢ tolerance).',
-    seqListeningHeadphones:'Start singing the target part and align with the gold target line (±6¢ tolerance). ⚠️ Accompaniment is playing — without headphones, the mic may pick up the accompaniment instead of your voice.',
+    seqListening:'Start singing the target part and align with the gold target line (±20¢ tolerance).',
+    seqListeningHeadphones:'Start singing the target part and align with the gold target line (±20¢ tolerance). ⚠️ Accompaniment is playing — without headphones, the mic may pick up the accompaniment instead of your voice.',
     seqStopped:'Stopped.',
     chartHeader:'Pitch Chart', readoutHz:'Current Pitch', readoutCents:'Offset from Target', readoutJudge:'Judgement', readoutDiag:'Signal Diagnostics',
     diagText:(rms,clarity)=>'RMS '+rms+' / Clarity '+clarity,
     judgeSilent:'Silent', judgeOk:'✓ In tune', judgeHigh:'Sharp', judgeLow:'Flat',
-    noteText:'Thick lines = each assigned voice part\'s pitch, <b>gold</b> is the current singing target. Your live pitch trace shows <b>green</b> within ±6 cents of the target, <b>red</b> outside it. Once started, the accompaniment plays whichever parts you\'ve toggled "Play" — the target part itself never plays back (you supply it). <b>Headphones are strongly recommended</b>: over speakers, the accompaniment can bleed into the mic and get mistaken for your voice, throwing off the pitch judgement.',
+    noteText:'Thick lines = each assigned voice part\'s pitch, <b>gold</b> is the current singing target. Your live pitch trace shows <b>green</b> within ±20 cents of the target, <b>red</b> outside it. Once started, the accompaniment plays whichever parts you\'ve toggled "Play" — the target part itself never plays back (you supply it). <b>Headphones are strongly recommended</b>: over speakers, the accompaniment can bleed into the mic and get mistaken for your voice, throwing off the pitch judgement.',
     footerLine1:'This exercise needs microphone access to detect pitch. If the in-chat preview can\'t request permission, download this HTML file and open it directly in a browser.',
     footerLine2:'Produced by Taiwan Choral Music Center · Harmony Ears', versionPrefix:'App Version: ', langBtn:'中文',
     notUsed:'Not used', target:'Target', setTarget:'Set as target', play:'Play', mute:'Mute',
@@ -405,7 +485,23 @@ const I18N = {
     voiceUnassign:'Remove', voiceScrollHint:'← scroll to see the full keyboard →',
   }
 };
-function t(key){ return I18N[state.lang][key]; }
+Object.assign(I18N.zh,{
+ liveLine:'顯示即時音高線（預設開啟）', smooth:'聲線靈敏度', smooth5:'平滑', smooth10:'超平滑', smoothHelp:'只影響即時音高線，不影響評分。',
+ reviewPass:p=>`★ 過關！${p}% 在容差內`, reviewFail:p=>`這次還沒過關：${p}% 在容差內（過關 ${Math.round(ROUND_PASS*100)}%）`,
+ reviewShort:'音高資料還不夠', reviewHint:'已停止計分。本題還沒結束，可以重唱或按確定看完整成績。', reviewShortHint:'點「重唱本題」後，再按「開始」。未偵測到音高與起唱前段不計分。',
+ reviewRetry:'重唱本題', readyRepeat:'已準備好重唱。按「開始」才會播放示範並開始練習。', reviewDone:'確定，結束本題', reviewEnded:'本題已結束。', reviewState:'已停止，請查看聲線圖和回饋。',
+ reviewFinal:(p,n,tol)=>`容差內 ${p}%｜計分 ${n} 秒｜容差 ±${tol}¢｜過關標準 ${Math.round(ROUND_PASS*100)}%`,
+ reviewInfo:()=>`唱完按「停止」，先看百分比和白線聲線圖（關掉即時音高線也看得到），再按確定結束。試用過關標準：可計分的演唱裡，至少 ${Math.round(ROUND_PASS*100)}% 在±${nextTolerance}¢ 容差內。唱的時候，播放完整和弦、目標音或鍵盤音不暫停計分。建議戴耳機，避免播放聲漏入麥克風。`
+});
+Object.assign(I18N.en,{
+ liveLine:'Show live pitch line (on by default)', smooth:'Pitch line sensitivity', smooth5:'Smooth', smooth10:'Extra smooth', smoothHelp:'Live display only. Does not affect scoring.',
+ reviewPass:p=>`★ Passed! ${p}% within tolerance`, reviewFail:p=>`Not passed yet: ${p}% within tolerance (${Math.round(ROUND_PASS*100)}% to pass)`,
+ reviewShort:'Not enough pitch data yet', reviewHint:'Scoring has stopped. Sing again, or confirm and finish to see the full result.', reviewShortHint:'Choose Sing again, then press Start. Missing pitch and the start of the take are not scored.',
+ reviewRetry:'Sing again', readyRepeat:'Ready to sing again. Press Start for the demo and the next take.', reviewDone:'Confirm and finish', reviewEnded:'This round is finished.', reviewState:'Stopped. Check the voice line and feedback.',
+ reviewFinal:(p,n,tol)=>`${p}% within tolerance | ${n} seconds scored | ±${tol}¢ tolerance | ${Math.round(ROUND_PASS*100)}% to pass`,
+ reviewInfo:()=>`Press Stop to see your percentage and the white voice line, even if live pitch is off. Then confirm and finish. Trial pass mark: stay within the ±${nextTolerance}¢ band for at least ${Math.round(ROUND_PASS*100)}% of scored singing. Scoring continues during full-chord, target, and keyboard playback while singing. Use headphones to reduce playback picked up by the mic.`
+});
+function t(key){ const value=I18N[state.lang][key];return typeof value==='string'?value.replace(/±20(?=¢| (?:音分|cents))/g,`±${gradingTolerance()}`):value; }
 
 /* ====================== State ====================== */
 const PARTS = ['S1','S2','A1','A2','T1','T2','B1','B2'];
@@ -420,11 +516,33 @@ let state = {
   audioCtx:null, tones:{}, targetPreviewTone:null, // part -> tone
   analyser:null, micStream:null, micSource:null,
   rafId:null, lastProcess:0, missCount:0, lastGoodPoint:null, centsHistory:[], jumpCandidate:null,
-  trace:[],
+  trace:[], smooth:5, roundFrames:[], roundStart:null, review:null, reviewed:false,
   inTuneStreak:0,
 };
-const TOLERANCE = 6;
+const TOLERANCE = 20;
+let nextTolerance=TOLERANCE, roundTolerance=TOLERANCE;
+function gradingTolerance(){return state.review?.tol??((state.running||state.preparing||(typeof practicePreparing!=='undefined'&&practicePreparing))?roundTolerance:nextTolerance);}
+function setNextTolerance(value){
+  if(state.running||state.preparing||(typeof practicePreparing!=='undefined'&&practicePreparing))return;
+  nextTolerance=Math.min(200,Math.max(6,Math.round(Number(value)||TOLERANCE)));
+  syncPracticeView();
+}
+function syncTolerance(){
+  const en=state.lang==='en', q=id=>document.getElementById(id), input=q('roundTolerance');
+  const locked=state.running||state.preparing||(typeof practicePreparing!=='undefined'&&practicePreparing);
+  q('roundToleranceTitle').textContent=en?'Advanced settings (optional)':'進階設定（可不動）';
+  q('roundToleranceLabel').textContent=en?'Singing tolerance for the next take':'下一題的唱歌容許範圍';
+  q('roundToleranceNote').textContent=en?'Default: ±20¢. Changing this setting will not change a stopped take.':'預設 ±20¢。調整只影響下一次演唱，不會改已停止題目的結果。';
+  input.value=nextTolerance;input.disabled=!!locked;input.setAttribute('aria-valuetext',`±${nextTolerance} cents`);
+  q('roundToleranceValue').textContent=`±${nextTolerance}¢`;
+  const note=q('txtNote');if(note&&t('noteText'))note.innerHTML=t('noteText');
+  const cert=q('txtChartNote');if(cert&&t('chartNote'))cert.innerHTML=t('chartNote');
+  for(const [id,key] of [['txtLegendVoiceOk','legendVoiceOk'],['txtLegendVoiceBad','legendVoiceBad'],['txtLegendThird','legendThird'],['txtLegendSeventh',state.chordType==='major7'?'legendSeventhMajor7':'legendSeventhDominant7']]){
+     const el=q(id);if(el&&t(key))el.textContent=t(key);
+  }
+}
 const TRACE_MAX = 260;
+const ROUND_PASS=.70,SCORE_WARMUP=.30,MIN_SCORED=.50;
 
 /* ====================== Chord parsing UI ====================== */
 function nearestInstanceToMiddle(pitchClassSemitone){
@@ -438,7 +556,10 @@ function nearestInstanceToMiddle(pitchClassSemitone){
 
 let previewTimer = null;
 async function previewTone(freq){
+  if((state.review&&!state.reviewed)||practicePreparing) return;
+  const epoch=practiceEpoch;
   const ctx = await ensureAudioCtx();
+  if(!ctx||practiceEpoch!==epoch) return;
   if(previewTimer){ clearTimeout(previewTimer); previewTimer=null; }
   if(state.previewTone){ fadeStop(state.previewTone, ctx, ctx.currentTime); }
   const t0 = ctx.currentTime+0.02;
@@ -452,7 +573,8 @@ async function previewTone(freq){
 }
 
 function handleParse(){
-  if(state.running||practicePreparing) stopAll();
+  if(roundLocked()) return;
+  resetRoundReview();
   if(fullChordTones && state.audioCtx){
     const tAudio = state.audioCtx.currentTime+0.02;
     Object.values(fullChordTones).forEach(tone=>fadeStop(tone, state.audioCtx, tAudio));
@@ -599,14 +721,14 @@ function buildVoicePartsPalette(){
 }
 
 function handleChipClick(part){
-  if(state.running) return;
+  if(roundLocked()) return;
   armedPart = (armedPart===part) ? null : part;
   renderVoiceKeyboard();
 }
 
 function handleChipRemove(part, ev){
   ev.stopPropagation();
-  if(state.running) return;
+  if(roundLocked()) return;
   handleVoiceSelect(part, '');
   if(armedPart===part) armedPart=null;
   renderVoiceKeyboard();
@@ -614,7 +736,7 @@ function handleChipRemove(part, ev){
 
 function handleKeyClick(midi, pc, degreeLabel, freq){
   previewTone(freq); // 不管有沒有armed聲部，點鍵一律先播放預覽音
-  if(!armedPart) return; // 還沒選聲部，只播放預覽音，不指派
+  if(!armedPart||roundLocked()) return; // 還沒選聲部，只播放預覽音，不指派
   const alreadyAssignedHere = Object.values(state.voicing).some(v=>v && v.midi===midi);
   const isRevealed = armedTone !== null && Number(armedTone) === Number(pc);
   if(!alreadyAssignedHere && !isRevealed) return; // 這個音還沒被「探索」出來，不能直接指派，避免誤觸
@@ -667,7 +789,8 @@ function renderVoiceKeyboard(){
     const isTarget = state.target===part;
     chip.classList.toggle('armed', armedPart===part);
     chip.classList.toggle('has-assignment', !!v);
-    chip.classList.toggle('disabled', state.running);
+    chip.classList.toggle('disabled', roundLocked());
+    chip.disabled=roundLocked();
     chip.innerHTML = '<span>'+part+'</span>'+(v ? '<span class="chip-note">'+v.name+(isTarget?' · '+t('target'):'')+'</span>' : '');
     if(v){
       const targetBtn = document.createElement('button');
@@ -675,7 +798,7 @@ function renderVoiceKeyboard(){
       targetBtn.className = 'chip-target'+(isTarget?' is-target':'');
       targetBtn.title = isTarget ? t('target') : t('setTarget');
       targetBtn.textContent = '🎯';
-      targetBtn.onclick = (ev)=>{ ev.stopPropagation(); if(!state.running) setTarget(part); };
+      targetBtn.onclick = (ev)=>{ ev.stopPropagation(); if(!roundLocked()) setTarget(part); };
       chip.appendChild(targetBtn);
 
       const removeBtn = document.createElement('button');
@@ -692,7 +815,8 @@ function renderVoiceKeyboard(){
 }
 
 function handleVoiceSelect(part, value){
-  if(state.running||practicePreparing) stopAll();
+  if(roundLocked()) return;
+  resetRoundReview();
   // 這個聲部原本如果正在試聽播放，先停掉（不管是取消指派、還是換成別的音，
   // 都不該讓舊頻率的孤兒音繼續響）
   if(state.tones[part] && state.audioCtx){
@@ -767,7 +891,7 @@ function renderAssignList(){
         ? `<span style="color:var(--gold);font-weight:700;font-size:13px;">🎯 ${t('target')}</span>`
         : `<button class="btn btn-ghost btn-sm" id="playtoggle-${part}" onclick="togglePartPlay('${part}')">${state.playOn[part] ? '■ '+t('mute') : '▶ '+t('play')}</button>`}
       <label class="target-radio">
-        <input type="radio" name="targetRadio" value="${part}" ${isTarget?'checked':''} onchange="setTarget('${part}')">
+        <input type="radio" name="targetRadio" value="${part}" ${roundLocked()?'disabled':''} ${isTarget?'checked':''} onchange="setTarget('${part}')">
         ${t('setTarget')}
       </label>
     `;
@@ -777,7 +901,8 @@ function renderAssignList(){
 }
 
 function setTarget(part){
-  if(state.running||practicePreparing) stopAll();
+  if(roundLocked()||!state.voicing[part]) return;
+  resetRoundReview();
   // 目標音不該從喇叭播出來（要靠使用者自己唱），如果這個聲部原本在試聽播放，先停掉
   if(state.tones[part] && state.audioCtx){
     fadeStop(state.tones[part], state.audioCtx, state.audioCtx.currentTime+0.02);
@@ -794,17 +919,22 @@ function setTarget(part){
 }
 
 async function togglePartPlay(part){
+  if((state.review&&!state.reviewed)||practicePreparing) return;
+  const epoch=practiceEpoch,ctx=await ensureAudioCtx();
+  if(!ctx||epoch!==practiceEpoch||!state.voicing[part])return;
   state.playOn[part] = !state.playOn[part];
   const btn = document.getElementById('playtoggle-'+part);
   if(btn) btn.textContent = (state.playOn[part] ? '■ ' : '▶ ') + (state.playOn[part]? t('mute') : t('play'));
   // 不管有沒有在正式練習中，按下去就要立刻聽得到聲音——方便配置聲部階段先試聽。
-  await ensureAudioCtx();
   updateLiveToneForPart(part);
 }
 
 async function playTargetNote(){
+  if((state.review&&!state.reviewed)||practicePreparing) return;
+  const epoch=practiceEpoch;
   if(!state.target || !state.voicing[state.target]) return;
   const ctx = await ensureAudioCtx();
+  if(!ctx||practiceEpoch!==epoch) return;
   if(state.targetPreviewTone){
     fadeStop(state.targetPreviewTone, ctx, ctx.currentTime+0.02);
     state.targetPreviewTone = null;
@@ -821,11 +951,13 @@ async function playTargetNote(){
 
 let fullChordTones = null;
 async function toggleFullChord(){
-  // 使用者可能戴耳機聽，喇叭外洩、麥克風誤收這個顧慮不成立——單純播放完整和弦（含目標音），
-  // 不管有沒有在練習中，永遠播全部已指派的聲部。
+  if((state.review&&!state.reviewed)||practicePreparing) return;
+  const epoch=practiceEpoch;
+  // The full chord includes all assigned voices, including the target.
   const assignedParts = PARTS.filter(p=>state.voicing[p]);
   if(assignedParts.length===0) return;
   const ctx = await ensureAudioCtx();
+  if(!ctx||practiceEpoch!==epoch) return;
   if(fullChordTones){
     // 目前正在播放，這次按下去是要停止
     const tAudio = ctx.currentTime+0.02;
@@ -853,6 +985,7 @@ function toggleLang(){
 function applyLang(){
   document.title = t('title');
   document.documentElement.lang = state.lang==='zh' ? 'zh-Hant' : 'en';
+  document.getElementById('playbackScoreHint').textContent=state.lang==='zh'?'邊播邊唱仍會偵測和計分。建議戴耳機；若播放聲從喇叭漏進麥克風，可能影響計分。':'Pitch detection and scoring continue during playback. Use headphones: playback picked up by the microphone can affect your score.';
   document.getElementById('txtEyebrow').textContent = t('eyebrow');
   document.getElementById('txtH1').textContent = t('h1');
   document.getElementById('subHeader').textContent = t('sub');
@@ -883,21 +1016,28 @@ function applyLang(){
   document.getElementById('txtVoiceScrollHint').textContent = t('voiceScrollHint');
   if(state.chord) buildVoiceGrid(); // 重建鍵盤與聲部標籤讓文字更新語言（指派狀態會保留）
   renderAssignList();
-  drawChart();
+  syncPracticeView();
 }
 
 /* ====================== Audio engine (proven pattern, reused) ====================== */
 async function ensureAudioCtx(){
-  if(!state.audioCtx){ state.audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
-  if(state.audioCtx.state==='suspended'){
-    try{ await state.audioCtx.resume(); }catch(e){}
+  if(!state.audioCtx||state.audioCtx.state==='closed'){
+    if(state.running&&state.audioCtx){playbackAudioRetry();return null;}
+    state.audioCtx=new (window.AudioContext||window.webkitAudioContext)();
   }
+  const ctx=state.audioCtx;
+  // Request resume in the click handler, before scheduling any preview notes.
+  try{await resumePracticeContext(ctx);}
+  catch(e){if(state.audioCtx===ctx&&!document.hidden) playbackAudioRetry();return null;}
+  if(state.audioCtx!==ctx||document.hidden) return null;
   try{
-    const buf = state.audioCtx.createBuffer(1,1,state.audioCtx.sampleRate);
-    const src = state.audioCtx.createBufferSource();
-    src.buffer = buf; src.connect(state.audioCtx.destination); src.start(0);
+    const src=ctx.createBufferSource();src.buffer=ctx.createBuffer(1,1,ctx.sampleRate);
+    src.connect(ctx.destination);src.onended=()=>src.disconnect();src.start(0);
   }catch(e){}
-  return state.audioCtx;
+  return ctx;
+}
+function playbackAudioRetry(){
+  updateStatus(state.lang==='zh'?'音訊尚未就緒，請再按一次播放。':'Audio was not ready. Press Play again.');
 }
 function makeTone(ctx, freq){
   const gain = ctx.createGain(); gain.gain.value=0;
@@ -945,6 +1085,7 @@ async function resumePracticeContext(ctx){
   let timer;
   try{await Promise.race([ctx.resume(),new Promise((_,fail)=>{timer=setTimeout(()=>fail(new Error('Audio was not ready')),3500);})]);}
   finally{clearTimeout(timer);}
+  if(ctx.state!=='running')throw new Error('Audio was not ready');
 }
 async function preparePracticeOutput(ctx,valid,holdMs){
   const prime=ctx.createBufferSource(); prime.buffer=ctx.createBuffer(1,Math.ceil(ctx.sampleRate*.15),ctx.sampleRate);
@@ -965,7 +1106,9 @@ function practiceStatusRetry(){updateStatus(state.lang==='zh'?'音訊尚未就�
 async function startPractice(){
   if(practicePreparing||state.running) return;
   if(!state.target || !state.voicing[state.target]) return;
+  resetRoundReview();
   stopAll();
+  roundTolerance=nextTolerance;
   if(fullChordTones && state.audioCtx){
     const tAudio = state.audioCtx.currentTime+0.02;
     Object.values(fullChordTones).forEach(tone=>fadeStop(tone, state.audioCtx, tAudio));
@@ -1055,6 +1198,7 @@ function updateLiveToneForPart(part){
 }
 
 function setButtonsRunning(running){
+  syncTolerance();
   document.getElementById('btnStart').disabled = running;
   document.getElementById('btnStop').disabled = !running;
   document.getElementById('btnMicToggle').disabled = true;
@@ -1063,7 +1207,7 @@ function setButtonsRunning(running){
   // 「播放和弦」練習進行中也保持可以按，不整個鎖住——但 toggleFullChord() 內部
   // 會在練習中自動排除目標音（避免喇叭播出目標音被麥克風誤收，變成沒唱就判定「準」）。
   if(running) armedPart = null;
-  if(state.chord) renderVoiceKeyboard(); // 練習中把聲部 chip 變灰、鍵盤仍可視但不可再指派
+  if(state.chord){renderAssignList();renderVoiceKeyboard();} // 練習中把聲部 chip 變灰、鍵盤仍可視但不可再指派
   if(!running){
     setToggleLabel('btnMicToggle', false, t('micOff'), t('micOn'));
   }
@@ -1071,16 +1215,19 @@ function setButtonsRunning(running){
 
 function stopAll(){
   practiceEpoch++; practicePreparing=false;
+  if(previewTimer){clearTimeout(previewTimer);previewTimer=null;}
   if(pendingTimer){ clearTimeout(pendingTimer); pendingTimer=null; }
   const ctx = state.audioCtx;
   if(ctx){
     const tAudio = ctx.currentTime;
     Object.keys(state.tones).forEach(k=>{ fadeStop(state.tones[k], ctx, tAudio); });
     if(state.targetPreviewTone) fadeStop(state.targetPreviewTone, ctx, tAudio);
+    if(state.previewTone) fadeStop(state.previewTone,ctx,tAudio);
     if(fullChordTones) Object.values(fullChordTones).forEach(tone=>fadeStop(tone, ctx, tAudio));
   }
   state.tones = {};
-  state.targetPreviewTone = null;
+  state.targetPreviewTone = null; state.previewTone=null;
+  setToggleLabel('btnPlayTarget',false,t('btnPlayTarget'),t('btnPlayTargetOn'));
   // 「播放和弦」用獨立變數記錄播放狀態，之前只有換和弦時會清掉它，
   // 導致按了開始/停止之後這個變數會跟實際播放狀態脫節（明明沒在播，變數卻還記得「正在播放」，
   // 下次按下去程式碼就誤判成「要停止」而不是「要開始」，結果什麼聲音都不會出來）。
@@ -1120,12 +1267,14 @@ async function startListening(){
     if(!valid()) return;
     if(!stream) throw new Error('no mic stream');
     const ctx = await ensureAudioCtx();
+  if(!ctx||practiceEpoch!==epoch) return;
     if(!valid()) return;
     const src = ctx.createMediaStreamSource(stream);
     const analyser = ctx.createAnalyser();
     analyser.fftSize = 2048;
     src.connect(analyser);
     state.analyser = analyser; state.micSource = src; state.listening = true;
+    if(state.roundStart===null){state.roundStart=performance.now();}
     setMicStatus(t('micListening'), 'ok');
     updateMicToggleLabel();
     state.lastProcess=0; state.missCount=0; state.lastGoodPoint=null; state.centsHistory=[]; state.jumpCandidate=null;
@@ -1137,6 +1286,7 @@ async function startListening(){
   }
 }
 function stopListening(){
+  if(state.listening){recordRoundPoint(performance.now(),null);}
   state.listening=false;
   if(state.rafId) cancelAnimationFrame(state.rafId);
   state.rafId=null;
@@ -1243,15 +1393,7 @@ function loopPitch(ts){
   } else if(state.lastGoodPoint && state.missCount<GRACE){ state.missCount++; point=state.lastGoodPoint; }
   else { state.missCount++; state.lastGoodPoint=null; state.jumpCandidate=null; }
 
-  if(point.voiced){
-    state.centsHistory.push(point.cents);
-    if(state.centsHistory.length>3) state.centsHistory.shift();
-    if(state.centsHistory.length===3){
-      const sorted=[...state.centsHistory].sort((a,b)=>a-b);
-      point = {...point, cents:sorted[1]};
-    }
-  } else { state.centsHistory=[]; }
-
+  recordRoundPoint(ts,point.voiced?point.cents:null,state.missCount===0&&point.voiced);
   state.trace.push(point);
   if(state.trace.length>TRACE_MAX) state.trace.shift();
 
@@ -1270,7 +1412,7 @@ function updateReadout(point, rms, clarity){
   hzEl.textContent = point.freq.toFixed(1)+' Hz';
   const diff = point.cents; // cents 已經是相對目標算出來的
   centsEl.textContent = (diff>=0?'+':'')+diff.toFixed(1)+' ¢';
-  if(Math.abs(diff)<=TOLERANCE){ judgeEl.textContent=t('judgeOk'); judgeEl.className='tune-ok'; state.inTuneStreak++; }
+  if(Math.abs(diff)<=gradingTolerance()){ judgeEl.textContent=t('judgeOk'); judgeEl.className='tune-ok'; state.inTuneStreak++; }
   else if(diff>0){ judgeEl.textContent=t('judgeHigh'); judgeEl.className='tune-high'; state.inTuneStreak=0; }
   else { judgeEl.textContent=t('judgeLow'); judgeEl.className='tune-low'; state.inTuneStreak=0; }
 }
@@ -1292,6 +1434,26 @@ const A2_MIDI = 45;
 function centsFromA2ForMidi(midi){ return (midi-A2_MIDI)*100; }
 function centsFromA2ForFreq(freq){ return 1200*Math.log2(freq/midiToFreq(A2_MIDI)); }
 
+const LIVE_HALF_RANGE_CENTS=400;
+function liveAxisCaption(){
+  const node=document.getElementById('liveAxesLabel');
+  const title=state.lang==='en'?'Live pitch vs target · ±400¢':'即時音高：目標為 0¢，上下 ±400¢';
+  if(node.textContent!==title)node.textContent=title;
+}
+function livePitchY(delta,H){
+  const pad=14, c=Math.max(-LIVE_HALF_RANGE_CENTS,Math.min(LIVE_HALF_RANGE_CENTS,delta));
+  return H/2-c/LIVE_HALF_RANGE_CENTS*(H/2-pad);
+}
+function liveAxisTicks(g,W,H,dpr){
+  g.save();g.fillStyle='rgba(234,242,241,.63)';g.font=(11*dpr)+'px sans-serif';g.textAlign='right';g.textBaseline='middle';
+  for(const [v,text] of [[400,'+400¢'],[0,'0¢'],[-400,'−400¢']])g.fillText(text,W-7*dpr,livePitchY(v,H));
+  g.restore();
+}
+function syncOffscreenNotes(notes){
+  const node=document.getElementById('liveRefsNote');
+  const text=notes.length?(state.lang==='en'?'References outside this view: ':'圖外參考音：')+notes.join(' · '):'';
+  if(node.textContent!==text)node.textContent=text;
+}
 function chartRange(){
   const assigned = PARTS.filter(p=>state.voicing[p]).map(p=>state.voicing[p]);
   if(assigned.length===0) return {lo:0, hi:1200};
@@ -1313,18 +1475,21 @@ function drawChart(){
   ctx2d.clearRect(0,0,W,H);
   ctx2d.fillStyle='#20292D'; ctx2d.fillRect(0,0,W,H);
 
-  const range = chartRange();
+  const targetInfo = state.target ? state.voicing[state.target] : null;
+  const center=targetInfo?centsFromA2ForFreq(targetInfo.freq):null;
+  const range=center===null?chartRange():{lo:center-LIVE_HALF_RANGE_CENTS,hi:center+LIVE_HALF_RANGE_CENTS};
+  const plot=c=>center===null?yFor(c,H,range):livePitchY(c-center,H);
+  const offscreen=[];liveAxisCaption();
 
   ctx2d.strokeStyle='rgba(234,242,241,0.05)'; ctx2d.lineWidth=1*dpr;
   for(let c=Math.ceil(range.lo/100)*100; c<=range.hi; c+=100){
-    const y=yFor(c,H,range);
+    const y=plot(c);
     ctx2d.beginPath(); ctx2d.moveTo(0,y); ctx2d.lineTo(W,y); ctx2d.stroke();
   }
 
-  const targetInfo = state.target ? state.voicing[state.target] : null;
   if(targetInfo){
-    const targetCents = centsFromA2ForMidi(targetInfo.midi);
-    const yHi=yFor(targetCents+TOLERANCE,H,range), yLo=yFor(targetCents-TOLERANCE,H,range);
+    const targetCents = center;
+    const yHi=plot(targetCents+gradingTolerance()), yLo=plot(targetCents-gradingTolerance());
     ctx2d.fillStyle = state.inTuneStreak>10 ? 'rgba(51,209,122,0.20)' : 'rgba(232,163,61,0.11)';
     ctx2d.fillRect(0,yHi,W,yLo-yHi);
   }
@@ -1333,8 +1498,9 @@ function drawChart(){
   const assignedParts = PARTS.filter(p=>state.voicing[p]);
   assignedParts.forEach(part=>{
     const v = state.voicing[part];
-    const cents = centsFromA2ForMidi(v.midi);
-    const y = yFor(cents,H,range);
+    const cents=centsFromA2ForFreq(v.freq);
+    if(center!==null&&(cents<range.lo||cents>range.hi)){offscreen.push(part+' '+v.name+' ('+v.degreeLabel+') '+v.freq.toFixed(1)+' Hz');return;}
+    const y=plot(cents);
     const isTarget = part===state.target;
     ctx2d.strokeStyle = isTarget ? '#E8A33D' : '#2FBFAA';
     ctx2d.lineWidth = (isTarget?4.5:2.5)*dpr;
@@ -1345,25 +1511,35 @@ function drawChart(){
     ctx2d.fillText(part+' '+v.name+' ('+v.degreeLabel+')  '+v.freq.toFixed(1)+' Hz', 8*dpr, y-4*dpr);
   });
 
+  syncOffscreenNotes(offscreen);if(center!==null)liveAxisTicks(ctx2d,W,H,dpr);
+
   // 即時音高軌跡
   if(targetInfo){
     ctx2d.lineWidth=2.5*dpr;
     let started=false, lastColor=null;
-    const n=state.trace.length;
+    const n=state.trace.length, display=state.trace.map((point,i)=>{
+      if(!point.voiced) return point;
+      const window=[point.cents];
+      for(let j=i-1;j>=0&&window.length<state.smooth&&state.trace[j].voiced;j--){window.push(state.trace[j].cents);}
+      window.sort((a,b)=>a-b);
+      const mid=Math.floor(window.length/2), sm=window.length%2?window[mid]:(window[mid-1]+window[mid])/2;
+      const cents=(Math.abs(sm)<=gradingTolerance())===(Math.abs(point.cents)<=gradingTolerance())?sm:point.cents;
+      return {...point,cents,freq:targetInfo.freq*2**(cents/1200)};
+    });
     for(let i=0;i<n;i++){
-      const p=state.trace[i];
+      const p=display[i];
       const x = W-(n-i)*(W/TRACE_MAX);
       if(p.voiced){
         const absCents = centsFromA2ForFreq(p.freq);
-        const y=yFor(absCents,H,range);
-        const inTune = Math.abs(p.cents)<=TOLERANCE;
+        const y=plot(absCents);
+        const inTune = Math.abs(p.cents)<=gradingTolerance();
         const color = inTune?'#33D17A':'#E2685A';
         if(!started||color!==lastColor){
           if(started) ctx2d.stroke();
           ctx2d.beginPath(); ctx2d.strokeStyle=color;
           if(i>0 && state.trace[i-1].voiced){
             const xp=W-(n-(i-1))*(W/TRACE_MAX);
-            const yp=yFor(centsFromA2ForFreq(state.trace[i-1].freq),H,range);
+            const yp=plot(centsFromA2ForFreq(display[i-1].freq));
             ctx2d.moveTo(xp,yp);
           } else { ctx2d.moveTo(x,y); }
           started=true; lastColor=color;
@@ -1373,16 +1549,224 @@ function drawChart(){
     }
     if(started) ctx2d.stroke();
     if(n>0){
-      const last=state.trace[n-1];
+      const last=display[n-1];
       if(last.voiced){
         const x=W-1*(W/TRACE_MAX);
-        const y=yFor(centsFromA2ForFreq(last.freq),H,range);
-        ctx2d.fillStyle = Math.abs(last.cents)<=TOLERANCE ? '#33D17A':'#E2685A';
+        const y=plot(centsFromA2ForFreq(last.freq));
+        ctx2d.fillStyle = Math.abs(last.cents)<=gradingTolerance() ? '#33D17A':'#E2685A';
         ctx2d.beginPath(); ctx2d.arc(x,y,5*dpr,0,Math.PI*2); ctx2d.fill();
       }
     }
   }
 }
+
+function roundLocked(){return state.running||practicePreparing||!!state.review&&!state.reviewed;}
+const postVL = (() => {
+  const get = id => document.getElementById('vl'+id);
+  const panel = get('Summary'), axis = get('Axis'), canvas = get('Plot'), scroll = get('Scroll');
+  const prev = get('Prev'), next = get('Next'), zoom = get('Zoom');
+  let take = null, frame = 0, expanded = false, drag = null;
+  const lang = () => state.lang === 'en' ? {
+    title:'Voice line', sung:'Confirmed pitch', provisional:'Unscored reading', ref:'Target', band:'Tolerance', prev:'← Previous', next:'Next →', zoom:'Zoom in', fit:'Fit full take', scroll:'Scroll through the take', sec:'s', intro:'White uses confirmed pitch before live smoothing. Dashed means uncertain or held; it is not scored. Gray marks the unscored onset. 0¢ is the target.'
+  } : {
+    title:'聲線圖', sung:'已確認音高', provisional:'未計分讀值', ref:'目標音', band:'容差', prev:'← 上一段', next:'下一段 →', zoom:'橫向放大', fit:'顯示全段', scroll:'捲動查看整段演唱', sec:' 秒', intro:'白線是即時平滑前的已確認音高。淡虛線是未確認或暫沿用的音高，不計分；起唱灰底也不計分。0¢ 是目標音。'
+  };
+  function labels(){
+    const l=lang();
+    get('Title').textContent=l.title;
+    get('Sung').textContent=l.sung;
+    get('Provisional').textContent=l.provisional;
+    get('Ref').textContent=take?`${l.ref}: ${take.note}`:l.ref;
+    get('Tol').textContent=l.band+(take?' ±'+take.tol+'¢':'');
+    prev.textContent=l.prev; next.textContent=l.next; zoom.textContent=expanded?l.fit:l.zoom;
+    zoom.setAttribute('aria-pressed',String(expanded));
+    scroll.setAttribute('aria-label',l.scroll);
+    canvas.setAttribute('aria-label',l.title);
+    get('Detail').textContent=l.intro;
+    queue();
+  }
+  function clear(){
+    take=null; expanded=false; drag=null; panel.hidden=true; scroll.scrollLeft=0;
+  }
+  function show(frames,note,tol){
+    clear();
+    const voiced=frames.some(f=>f.voiced&&Number.isFinite(f.cents));
+    if(!voiced) return;
+    const total=Math.max(1,frames[frames.length-1].t), first=(frames.find(f=>f.confirmed)||frames.find(f=>f.voiced)).t;
+    let lo=-Math.max(50,tol+8), hi=Math.max(50,tol+8);
+    for(const f of frames){ if(f.voiced&&Number.isFinite(f.cents)){lo=Math.min(lo,f.cents-6);hi=Math.max(hi,f.cents+6);} }
+    // A real wrong octave stays visible. Extend the axis rather than pinning or discarding data.
+    const step=[10,20,25,50,100,200,250,500,1000].find(n=>(hi-lo)/n<=7)||1000;
+    lo=Math.floor(lo/step)*step; hi=Math.ceil(hi/step)*step;
+    take={frames,note,tol,total,lo,hi,step,first};
+    panel.hidden=false; labels();
+  }
+  function queue(){ if(take && !frame){frame=requestAnimationFrame(()=>{frame=0; paint();});} }
+  function context(cv,w,h){
+    const dpr=Math.min(3,window.devicePixelRatio||1), pw=Math.round(w*dpr), ph=Math.round(h*dpr);
+    if(cv.width!==pw||cv.height!==ph){cv.width=pw;cv.height=ph;}
+    const g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,w,h);
+    g.font='11px system-ui, sans-serif';return g;
+  }
+  function paint(){
+    if(!take||panel.hidden) return;
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h) return;
+    const {frames,note,tol,total,lo,hi,step}=take;
+    const margin=12, imageH=h-35, bodyWidth=expanded?Math.min(1000000,Math.max(w,88*total+2*margin)):w;
+    get('Track').style.width=bodyWidth+'px';
+    const offset=scroll.scrollLeft, scale=(bodyWidth-2*margin)/total;
+    const x=t=>margin+t*scale-offset, y=c=>margin+imageH*(hi-c)/(hi-lo);
+    prev.disabled=offset<1;next.disabled=offset>=bodyWidth-w-1;
+    const g=context(canvas,w,h), a=context(axis,axis.clientWidth,h);
+    a.textAlign='right';a.textBaseline='middle';a.fillStyle='#a9bebd';
+    g.save();g.beginPath();g.rect(0,margin,w,imageH);g.clip();
+    g.fillStyle='rgba(51,209,122,.20)';g.fillRect(0,y(tol),w,y(-tol)-y(tol));
+    g.fillStyle='rgba(189,200,203,.17)';g.fillRect(x(take.first),margin,SCORE_WARMUP*scale,imageH);
+    for(let c=lo;c<=hi;c+=step){
+      g.beginPath();g.strokeStyle=c===0?'#E8A33D':'rgba(234,242,241,.15)';g.lineWidth=c===0?1.25:1;g.moveTo(0,y(c));g.lineTo(w,y(c));g.stroke();
+      a.fillStyle=c===0?'#E8A33D':'#b8ccca';a.fillText((c>0?'+':'')+c+'¢',axis.clientWidth-5,y(c));
+    }
+    const gap=.100;
+    const left=(-margin+offset)/scale-gap,right=(w-margin+offset)/scale+gap;
+    let i=0,j=frames.length;
+    while(i<j){const m=(i+j)>>1;if(frames[m].t<left)i=m+1;else j=m;}
+    let prior=null, lastPath=null;
+    const solid=new Path2D(), provisional=new Path2D();
+    for(;i<frames.length&&frames[i].t<=right;i++){
+      const f=frames[i];
+      if(!f.voiced||!Number.isFinite(f.cents)){prior=null;lastPath=null;continue;}
+      const px=x(f.t),py=y(f.cents);
+      if(!prior||f.t-prior.t>gap){
+        const path=f.confirmed?solid:provisional;
+        path.moveTo(px-.5,py);path.lineTo(px+.5,py);
+        lastPath=null;
+      } else {
+        // Mark an edge provisional if either endpoint was unconfirmed or held.
+        const path=f.confirmed&&prior.confirmed?solid:provisional;
+        if(lastPath!==path) path.moveTo(x(prior.t),y(prior.cents));
+        path.lineTo(px,py);
+        lastPath=path;
+      }
+      prior=f;
+    }
+    g.lineWidth=1.5;g.lineCap='round';g.lineJoin='round';
+    g.strokeStyle='#b7c4c7';g.setLineDash([5,3]);g.stroke(provisional);
+    g.strokeStyle='#fff';g.setLineDash([]);g.stroke(solid);g.restore();
+    const ideal=55/scale, p=10**Math.floor(Math.log10(ideal));
+    const dt=([1,2,5,10].find(n=>n*p>=ideal)||10)*p;
+    g.textAlign='center';g.textBaseline='middle';g.fillStyle='#bfd0ce';
+    const suffix=lang().sec;
+    for(let k=Math.max(0,Math.ceil((offset-margin)/scale/dt));k*dt<=total&&x(k*dt)<w;k++){
+      const xx=x(k*dt);if(xx<10||xx>w-13)continue;
+      g.fillText(String(Math.round(k*dt*100)/100)+suffix,xx,h-10);
+    }
+  }
+  function page(dir){scroll.scrollLeft+=dir*Math.max(1,canvas.clientWidth-36);queue();}
+  prev.addEventListener('click',()=>page(-1));next.addEventListener('click',()=>page(1));
+  zoom.addEventListener('click',()=>{expanded=!expanded;scroll.scrollLeft=0;labels();});
+  scroll.addEventListener('scroll',queue,{passive:true});
+  canvas.addEventListener('pointerdown',e=>{if(!expanded||e.button!==0)return;drag={id:e.pointerId,x:e.clientX,offset:scroll.scrollLeft};canvas.setPointerCapture(e.pointerId);});
+  canvas.addEventListener('pointermove',e=>{if(drag&&drag.id===e.pointerId){scroll.scrollLeft=drag.offset+drag.x-e.clientX;queue();}});
+  ['pointerup','pointercancel','lostpointercapture'].forEach(n=>canvas.addEventListener(n,()=>{drag=null;}));
+  window.addEventListener('resize',queue);
+  if(typeof ResizeObserver==='function') new ResizeObserver(queue).observe(get('ChartBody'));
+  return {clear,show,labels};
+})();
+
+
+
+function recordRoundPoint(ts,cents,confirmed=false){
+  if(state.roundStart===null){return;}
+  const frames=state.roundFrames, last=frames[frames.length-1];
+  frames.push({t:Math.max(last?.t||0,(ts-state.roundStart)/1000),voiced:cents!==null,cents,confirmed});
+}
+function scoreTake(frames,tol=roundTolerance){
+  const onset=frames.find(f=>f.confirmed);
+  if(!onset){ return {enough:false,pass:false,ratio:0,scored:0,tol}; }
+  const scoreFrom=onset.t+SCORE_WARMUP;
+  let scored=0, good=0;
+  for(let i=0;i+1<frames.length;i++){
+    const f=frames[i], end=Math.min(frames[i+1].t,f.t+.06);
+    if(!f.confirmed){continue;}
+    const duration=Math.max(0,end-Math.max(f.t,scoreFrom));
+    scored+=duration;if(Math.abs(f.cents)<=tol){good+=duration;}
+  }
+  const ratio=scored?good/scored:0, enough=scored>=MIN_SCORED;
+  return {enough,pass:enough&&ratio>=ROUND_PASS,ratio,scored,tol};
+}
+function displayPercent(r){
+  const rounded=Math.round(r.ratio*100);
+  if(r.ratio<ROUND_PASS&&rounded>=Math.round(ROUND_PASS*100)){
+    return (Math.floor(r.ratio*1000)/10).toFixed(1);
+  }
+  return String(rounded);
+}
+function stopForReview(){
+  if(!state.running&&!practicePreparing){return;}
+  if(state.roundStart!==null){recordRoundPoint(performance.now(),null);}
+  const frames=state.roundFrames.slice();
+  const target=state.target?(state.target+' · '+state.voicing[state.target].name):'';
+  state.review=scoreTake(frames); state.reviewed=false;
+  stopAll();
+  postVL.show(frames,target,state.review.tol);
+  updateStatus(t('reviewState')); syncPracticeView();
+  document.getElementById('reviewBadge').scrollIntoView({block:'nearest'});
+}
+function confirmReview(){
+  if(!state.review?.enough||state.reviewed){return;}
+  state.reviewed=true; updateStatus(t('reviewEnded')); syncPracticeView();
+  document.getElementById('reviewFinal').scrollIntoView({block:'nearest'});
+}
+let waitingForRepeat=false;
+function readyToRepeat(){
+  if(!state.review||state.reviewed||state.running||practicePreparing)return;
+  const ctx=state.audioCtx;state.audioCtx=null;
+  if(ctx&&ctx.state!=='closed'){try{Promise.resolve(ctx.close()).catch(()=>{});}catch(e){}}
+  state.trace=[];resetRoundReview();
+  waitingForRepeat=true;updateStatus(t('readyRepeat'));
+  const start=document.getElementById('btnStart');
+  start.focus({preventScroll:true});start.scrollIntoView({block:'nearest'});
+}
+function resetRoundReview(){
+  waitingForRepeat=false;
+  state.review=null;state.reviewed=false;state.roundFrames=[];state.roundStart=null;
+  postVL.clear();syncPracticeView();
+}
+function syncPracticeView(){
+  syncTolerance();
+  const q=id=>document.getElementById(id), r=state.review, reviewed=state.reviewed;
+  q('txtLineToggle').textContent=t('liveLine'); q('txtSmooth').textContent=t('smooth');q('txtSmoothHelp').textContent=t('smoothHelp');
+  const smooth=q('smoothLevel'); smooth.options[0].textContent=t('smooth5');smooth.options[1].textContent=t('smooth10');smooth.value=state.smooth;
+  q('pitchLive').hidden=!q('chkLine').checked||!!r;
+  q('reviewBadge').hidden=!r;
+  q('reviewBadge').dataset.kind=!r?.enough?'short':r.pass?'pass':'retry';
+  q('reviewBadge').textContent=!r?'':!r.enough?t('reviewShort'):t(r.pass?'reviewPass':'reviewFail')(displayPercent(r));
+  q('reviewActions').hidden=!r||reviewed; q('reviewHint').textContent=t(r?.enough?'reviewHint':'reviewShortHint');
+  q('btnReviewDone').disabled=!r?.enough; q('btnReviewDone').textContent=t('reviewDone'); q('btnReviewRetry').textContent=t('reviewRetry');
+  q('btnStart').disabled=roundLocked();
+  q('chordInput').disabled=roundLocked(); q('btnParse').disabled=roundLocked();
+  q('btnPlayChord').disabled=practicePreparing||!!r&&!reviewed||!Object.keys(state.voicing).length;
+  q('btnPlayTarget').disabled=practicePreparing||!!r&&!reviewed||!state.target;
+  q('reviewFinal').hidden=!reviewed;
+  q('reviewFinal').textContent=reviewed?t('reviewFinal')(displayPercent(r),r.scored.toFixed(1),r.tol):'';
+  if(r){updateStatus(t(reviewed?'reviewEnded':'reviewState'));}
+  else if(waitingForRepeat&&!state.running&&!practicePreparing){updateStatus(t('readyRepeat'));}
+  if(state.chord){renderAssignList();renderVoiceKeyboard();}
+  q('btnPlayChord').disabled=practicePreparing||!!r&&!reviewed||!Object.keys(state.voicing).length;
+  q('btnPlayTarget').disabled=practicePreparing||!!r&&!reviewed||!state.target;
+  q('reviewPracticeInfo').textContent=t('reviewInfo')();
+  postVL.labels(); if(!q('pitchLive').hidden){resizeCanvas();}
+}
+function leavePractice(){
+  if(!state.audioCtx&&!state.running&&!practicePreparing&&!state.micStream){return;}
+  const active=state.running||practicePreparing;
+  stopAll(); if(active){resetRoundReview();}else{syncPracticeView();}
+  const ctx=state.audioCtx;state.audioCtx=null;
+  if(ctx&&ctx.state!=='closed'){try{Promise.resolve(ctx.close()).catch(()=>{});}catch(e){}}
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)leavePractice();});
+window.addEventListener('pagehide',leavePractice);
 
 applyLang();
 resizeCanvas();
